@@ -1,0 +1,989 @@
+<h2 class="sr-only">Behälteridentifikationssystem – Leerungserfassung, Übersicht und Export</h2>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans);background:transparent;color:var(--color-text-primary)}
+.app{display:grid;grid-template-rows:auto 1fr;min-height:600px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary)}
+.topbar-title{font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px}
+.badge-norm{font-size:11px;background:#E6F1FB;color:#0C447C;border-radius:4px;padding:2px 8px;font-weight:500}
+.nav{display:flex;gap:2px}
+.nav button{font-size:13px;padding:6px 14px;border:0.5px solid transparent;border-radius:var(--border-radius-md);cursor:pointer;background:transparent;color:var(--color-text-secondary);transition:all .15s}
+.nav button.active{background:var(--color-background-secondary);border-color:var(--color-border-secondary);color:var(--color-text-primary);font-weight:500}
+.nav button:hover:not(.active){background:var(--color-background-secondary)}
+.content{padding:20px;background:var(--color-background-tertiary)}
+.panel{display:none}.panel.active{display:block}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:16px 20px}
+.card-sm{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:12px 16px}
+.metric-label{font-size:12px;color:var(--color-text-secondary);margin-bottom:4px}
+.metric-val{font-size:22px;font-weight:500}
+
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:13px;color:var(--color-text-secondary);margin-bottom:5px}
+.form-group input,.form-group select{width:100%;padding:8px 10px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);font-size:14px;background:var(--color-background-primary);color:var(--color-text-primary)}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:#378ADD}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);cursor:pointer;font-size:13px;background:var(--color-background-primary);color:var(--color-text-primary);transition:all .15s;font-family:var(--font-sans)}
+.btn:hover{background:var(--color-background-secondary)}
+.btn-primary{background:#185FA5;color:#fff;border-color:#185FA5}
+.btn-primary:hover{background:#0C447C;border-color:#0C447C}
+.btn-success{background:#3B6D11;color:#fff;border-color:#3B6D11}
+.btn-success:hover{background:#27500A}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+
+.table-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.04em;padding:8px 12px;border-bottom:0.5px solid var(--color-border-tertiary);text-align:left;white-space:nowrap}
+td{padding:9px 12px;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-primary);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--color-background-secondary)}
+tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text-decoration:line-through}
+
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:4px;font-weight:500}
+.tag-ok{background:#EAF3DE;color:#3B6D11}
+.tag-warn{background:#FAEEDA;color:#854F0B}
+.tag-err{background:#FCEBEB;color:#A32D2D}
+
+.section-title{font-size:14px;font-weight:500;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+
+.alert{padding:10px 14px;border-radius:var(--border-radius-md);font-size:13px;margin-bottom:14px;border:0.5px solid}
+.alert-success{background:#EAF3DE;color:#27500A;border-color:#C0DD97}
+.alert-err{background:#FCEBEB;color:#791F1F;border-color:#F7C1C1}
+
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.filter-row select,.filter-row input{font-size:13px;padding:6px 10px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);font-family:var(--font-sans)}
+
+.progress-bar{height:6px;background:var(--color-border-tertiary);border-radius:3px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;background:#185FA5;border-radius:3px;transition:width .4s}
+
+.export-card{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:16px 20px;background:var(--color-background-primary);display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.export-info{flex:1}
+.export-info p{font-size:14px;font-weight:500;margin-bottom:3px}
+.export-info span{font-size:12px;color:var(--color-text-secondary)}
+</style>
+
+<div class="app">
+<div class="topbar">
+  <div class="topbar-title">
+    <i class="ti ti-database" style="font-size:18px" aria-hidden="true"></i>
+    Behälteridentifikation
+    <span class="badge-norm">Savova GmbH</span>
+  </div>
+  <nav class="nav">
+    <button class="active" onclick="showPanel('erfassung',this)"><i class="ti ti-plus" aria-hidden="true"></i> Erfassung</button>
+    <button onclick="showPanel('behaelter',this)"><i class="ti ti-box" aria-hidden="true"></i> Behälter & Erfassungen</button>
+    <button onclick="showPanel('export',this)"><i class="ti ti-download" aria-hidden="true"></i> Export</button>
+  </nav>
+</div>
+
+<div class="content">
+
+<!-- PANEL: ERFASSUNG -->
+<div id="panel-erfassung" class="panel active">
+  <div class="grid4">
+    <div class="card-sm"><div class="metric-label">Leerungen heute</div><div class="metric-val" id="m-heute">0</div></div>
+    <div class="card-sm"><div class="metric-label">Leerungen Monat</div><div class="metric-val" id="m-monat">0</div></div>
+    <div class="card-sm"><div class="metric-label">Behälter im System</div><div class="metric-val" id="m-behaelter">0</div></div>
+    <div class="card-sm"><div class="metric-label">Letzter Scan</div><div class="metric-val" style="font-size:15px" id="m-letzt">–</div></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="section-title"><i class="ti ti-pencil" style="font-size:16px" aria-hidden="true"></i> Leerung erfassen</div>
+      <div id="alert-area"></div>
+      <div class="form-group">
+        <label>Behälter-ID / Transponder <span style="color:#A32D2D">*</span></label>
+        <input type="text" id="inp-behaelter" placeholder="Warte auf RFID-Scan..." autofocus>
+      </div>
+      <div class="form-group">
+        <label>Besonderheiten / Ereignis</label>
+        <select id="inp-ereignis">
+          <option value="Reguläre Leerung">-- Reguläre, glatte Leerung --</option>
+          <option value="Behälter nicht bereitgestellt">Behälter nicht bereitgestellt</option>
+          <option value="Behälter defekt">Behälter defekt</option>
+          <option value="Zufahrt blockiert">Zufahrt blockiert</option>
+          <option value="Fehlbefüllung">Fehlbefüllung</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Bemerkung</label>
+        <input type="text" id="inp-bemerkung" placeholder="optional">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="erfassen()"><i class="ti ti-check" aria-hidden="true"></i> Leerung speichern</button>
+        <button class="btn btn-success" onclick="starteMuellScanner()"><i class="ti ti-bluetooth" aria-hidden="true"></i> Scanner verbinden</button>
+        <button class="btn" onclick="resetForm()"><i class="ti ti-refresh" aria-hidden="true"></i> Zurücksetzen</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title"><i class="ti ti-clock" style="font-size:16px" aria-hidden="true"></i> Letzte Scans</div>
+      <div id="letzte-liste" style="font-size:13px;color:var(--color-text-secondary)">Noch keine Einträge.</div>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: BEHÄLTER & ERFASSUNGEN -->
+<div id="panel-behaelter" class="panel">
+  <div class="card">
+    <div class="section-title"><i class="ti ti-box" style="font-size:16px" aria-hidden="true"></i> Alle Behälter & Scan-Historie</div>
+    <div class="filter-row">
+      <select id="f-monat" onchange="renderBehaelterTabelle()">
+        <option value="">Alle Monate</option>
+      </select>
+      <select id="f-meisterei" onchange="renderBehaelterTabelle()">
+        <option value="">Alle Meistereien</option>
+      </select>
+      <input type="text" id="f-suche" placeholder="Suche (ID, Ort, Los...)" oninput="renderBehaelterTabelle()" style="width:200px">
+      <span style="font-size:12px;color:var(--color-text-secondary);margin-left:auto" id="count-label"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Datum / Zeit</th>
+            <th>Transponder-ID</th>
+            <th>Name / Standort</th>
+            <th>Meisterei</th>
+            <th>Los</th>
+            <th>Typ</th>
+            <th>Ereignis</th>
+            <th>Status</th>
+            <th>Aktion</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-behaelter-liste"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL: EXPORT -->
+<div id="panel-export" class="panel">
+  <div class="grid2">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title"><i class="ti ti-calendar" style="font-size:16px" aria-hidden="true"></i> Berichtszeitraum</div>
+        <div class="form-group">
+          <label>Monat / Jahr</label>
+          <select id="exp-monat">
+            <option value="">-- Alle Monate (Gesamt) --</option>
+          </select>        
+        </div>
+        <div class="form-group">
+          <label>Auftraggeber (Autobahnmeisterei)</label>
+          <select id="exp-ag">
+            <option value="">-- Bitte Meisterei wählen --</option>
+            <option value="AM Heidesheim">AM Heidesheim</option>
+            <option value="AM Diedenbergen">AM Diedenbergen</option>
+            <option value="AM Rüsselsheim">AM Rüsselsheim</option>
+            <option value="AM Idstein">AM Idstein</option>
+            <option value="AM Rodgau">AM Rodgau</option>
+            <option value="AM Darmstadt">AM Darmstadt</option>
+            <option value="AM Frankfurt">AM Frankfurt</option>
+            <option value="AM Wiesbaden">AM Wiesbaden</option>
+            <option value="AM Offenbach">AM Offenbach</option>
+            <option value="AM Hofheim">AM Hofheim</option>
+          </select>    
+        </div>
+        <div class="form-group">
+          <label>Auftragnehmer</label>
+          <input type="text" id="exp-an" value="Savova GmbH">
+        </div>
+        <div class="form-group">
+          <label>Vertragsnummer</label>
+          <input type="text" id="exp-vn" value="02-25-4090 a/b">
+        </div>
+      </div>
+
+      <div class="export-card">
+        <div class="export-info">
+          <p><i class="ti ti-file-spreadsheet" style="color:#3B6D11;vertical-align:-2px;margin-right:6px" aria-hidden="true"></i>CSV-Export</p>
+          <span>Bearbeitbares Format</span>
+        </div>
+        <button class="btn btn-success" onclick="exportCSV()"><i class="ti ti-download" aria-hidden="true"></i> CSV</button>
+      </div>
+
+      <div class="export-card">
+        <div class="export-info">
+          <p><i class="ti ti-file-text" style="color:#185FA5;vertical-align:-2px;margin-right:6px" aria-hidden="true"></i>PDF-Bericht</p>
+          <span>Nachweis</span>
+        </div>
+        <button class="btn btn-primary" onclick="exportPDF()"><i class="ti ti-printer" aria-hidden="true"></i> PDF</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><i class="ti ti-chart-bar" style="font-size:16px" aria-hidden="true"></i> Monatsvorschau</div>
+      <div id="vorschau-content" style="font-size:13px;color:var(--color-text-secondary)">
+        Monat auswählen, um Vorschau zu laden.
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<script>
+const MY_SUPABASE_URL = "https://bcdejuyjxyzqpoleogby.supabase.co";
+const MY_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjZGVqdXlqeHl6cXBvbGVvZ2J5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1NzI2NTMsImV4cCI6MjA5NzE0ODY1M30.8tuj9KlRN5xk59WdefRB_nY2S0iE4QzvIZRVK615FS8";
+
+const supabaseClient = supabase.createClient(MY_SUPABASE_URL, MY_SUPABASE_KEY);
+
+let leerungen = JSON.parse(localStorage.getItem('din_leerungen') || '[]');
+let behaelterStammdaten = JSON.parse(localStorage.getItem('din_behaelter_stamm') || '[]');
+let bluetoothCharacteristic;
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function csvCell(val) {
+  const s = String(val ?? '').replace(/"/g, '""');
+  return /[;\r\n"]/.test(s) ? `"${s}"` : s;
+}
+
+function save() {
+  try {
+    localStorage.setItem('din_leerungen', JSON.stringify(leerungen));
+    localStorage.setItem('din_behaelter_stamm', JSON.stringify(behaelterStammdaten));
+  } catch (e) {
+    console.error("LocalStorage Save Error:", e);
+  }
+}
+
+function resetForm() {
+  document.getElementById('inp-behaelter').value = '';
+  document.getElementById('inp-bemerkung').value = '';
+  document.getElementById('inp-ereignis').value = 'Reguläre Leerung';
+  document.getElementById('inp-behaelter').focus();
+}
+
+// Außerhalb von resetForm() – bleibt über alle Scans hinweg erhalten
+let letzterScanId = '';
+let letzterScanZeit = 0;
+
+// Nur einmal beim Start registrieren
+document.getElementById('inp-behaelter').addEventListener('keydown', function (event) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    erfassen();
+  }
+});
+
+function extrahiereZusatzIds(row) {
+  const raw = row.zusatz_ids ?? row.Zusatz_IDs ?? row.zusatz_id ?? row.Zusatz_ID ?? row.transponder_2 ?? '';
+  if (Array.isArray(raw)) {
+    return raw.map(x => String(x || '').trim().toUpperCase()).filter(Boolean);
+  }
+  return String(raw || '')
+    .split(/[;,|\s]+/)
+    .map(x => x.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+// 1. STAMMDATEN AUS TABLE "Behälter" LADEN
+async function ladeBehaelterAusSupabase() {
+  try {
+    const { data, error } = await supabaseClient
+      .from('Behälter')
+      .select('*');
+
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      behaelterStammdaten = data.map(b => ({
+        id: String(b.ID || b.id || '').trim(),
+        zusatzIds: extrahiereZusatzIds(b),
+        name: b.name || b.Name || b.Standort || '–',
+        typ: b.typ || b.Typ || b.Behältertyp || '240 L',
+        meisterei: b.Meisterei || b.meisterei || '–',
+        los: b.Los || b.los || '–'
+      })).filter(b => b.id);
+      save();
+      buildFilter();
+      ladeExportMonate();
+      updateMetrics();
+      renderBehaelterTabelle();
+      renderLetzt();
+    }
+  } catch (e) {
+    console.error("Fehler beim Laden der Behälter-Stammdaten:", e.message);
+  }
+}
+
+// BLUETOOTH SCANNER ANBINDUNG
+async function starteMuellScanner() {
+  showAlert('alert-area', 'Verbinde mit Scanner...', 'warn');
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: '007956' }],
+      optionalServices: ['00001101-0000-1000-8000-00805f9b34fb']
+    });
+
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService('00001101-0000-1000-8000-00805f9b34fb');
+    const characteristics = await service.getCharacteristics();
+    bluetoothCharacteristic = characteristics[0];
+
+    await bluetoothCharacteristic.startNotifications();
+    bluetoothCharacteristic.addEventListener('characteristicvaluechanged', verarbeiteScan);
+
+    const encoder = new TextEncoder();
+    await bluetoothCharacteristic.writeValue(encoder.encode(".al=on\r\n"));
+
+    showAlert('alert-area', 'Scanner bereit & Antennen scharf geschaltet!', 'success');
+  } catch (error) {
+    console.error("Bluetooth Fehler:", error);
+    showAlert('alert-area', 'Verbindungsfehler: ' + error.message, 'err');
+  }
+}
+
+function verarbeiteScan(event) {
+  const value = event.target.value;
+  const decoder = new TextDecoder();
+  let scannerAntwort = decoder.decode(value);
+
+  let bereinigteID = "";
+  if (scannerAntwort.includes("CS:")) {
+    bereinigteID = scannerAntwort.split("CS:")[1].trim();
+  } else if (scannerAntwort.includes("EP:")) {
+    bereinigteID = scannerAntwort.split("EP:")[1].trim();
+  } else {
+    bereinigteID = scannerAntwort.trim();
+  }
+
+  if (bereinigteID.length >= 12) {
+    let finaleID = bereinigteID.substring(0, 16).replace(/[^a-zA-Z0-9]/g, "");
+    document.getElementById('inp-behaelter').value = finaleID;
+    erfassen();
+  }
+}
+
+// 2. LEERUNG IN TABLE "leerungen" SPEICHERN
+async function speichereInSupabase(neueLeerung) {
+  try {
+    const { data, error } = await supabaseClient
+      .from('leerungen')
+      .insert([
+        {
+          behaelter_id: neueLeerung.behaelterId,
+          datum: neueLeerung.datum,
+          uhrzeit: neueLeerung.uhrzeit,
+          bemerkung: neueLeerung.bemerkung,
+          ereignis: neueLeerung.ereignis,
+          status: neueLeerung.status,
+          anzahl: neueLeerung.status === 'Storniert' ? 0 : 1
+        }
+      ])
+      .select();
+
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      return { success: true, cloudId: data[0].id };
+    }
+    return { success: false };
+  } catch (error) {
+    console.error("Supabase-Fehler beim Speichern:", error.message);
+    return { success: false };
+  }
+}
+
+async function synchronisiereOfflineEintraege() {
+  const unsynced = leerungen.filter(l => l.synced === false);
+  if (unsynced.length === 0) return;
+
+  for (let localEntry of unsynced) {
+    const res = await speichereInSupabase(localEntry);
+    if (res.success) {
+      localEntry.id = String(res.cloudId);
+      localEntry.synced = true;
+    }
+  }
+
+  save();
+  renderBehaelterTabelle();
+  updateMetrics();
+  renderLetzt();
+}
+
+async function erfassen() {
+  const idInput = document.getElementById('inp-behaelter');
+  const bid = idInput.value.trim();
+  const bemerkung = document.getElementById('inp-bemerkung').value.trim();
+  const ereignis = document.getElementById('inp-ereignis').value;
+
+  if (!bid) return;
+
+  const jetztMs = Date.now();
+  if (bid.toUpperCase() === letzterScanId && (jetztMs - letzterScanZeit) < 3000) {
+    showAlert('alert-area', 'Doppelter Scan innerhalb von 3 Sekunden ignoriert.', 'warn');
+    idInput.value = '';
+    idInput.focus();
+    return;
+  }
+  letzterScanId = bid.toUpperCase();
+  letzterScanZeit = jetztMs;
+
+  const jetzt = new Date();
+  const localEntry = {
+    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    datum: `${jetzt.getFullYear()}-${pad(jetzt.getMonth() + 1)}-${pad(jetzt.getDate())}`,
+    uhrzeit: jetzt.toTimeString().split(' ')[0].substring(0, 5),
+    behaelterId: bid,
+    bemerkung: bemerkung,
+    ereignis: ereignis,
+    status: 'Erfasst',
+    synced: false
+  };
+
+  leerungen.unshift(localEntry);
+  save();
+
+  renderBehaelterTabelle();
+  buildFilter();
+  ladeExportMonate();
+  updateMetrics();
+  renderLetzt();
+  resetForm();
+
+  showAlert('alert-area', 'Datensatz erfolgreich erfasst!', 'success');
+
+  const res = await speichereInSupabase(localEntry);
+  if (res.success) {
+    localEntry.id = String(res.cloudId);
+    localEntry.synced = true;
+    save();
+    renderBehaelterTabelle();
+    renderLetzt();
+  }
+}
+
+async function storniereLeerung(id) {
+  const eintrag = leerungen.find(l => l.id === id);
+  if (!eintrag) return;
+  if (eintrag.status === 'Storniert') {
+    alert('Dieser Eintrag ist bereits storniert.');
+    return;
+  }
+
+  if (!confirm(`Eintrag für Behälter ${eintrag.behaelterId} wirklich revisionssicher stornieren?`)) return;
+
+  eintrag.status = 'Storniert';
+
+  if (eintrag.synced) {
+    try {
+      const { error } = await supabaseClient
+        .from('leerungen')
+        .update({ status: 'Storniert', anzahl: 0 })
+        .eq('id', id);
+
+      if (error) throw error;
+    } catch (e) {
+      eintrag.synced = false;
+    }
+  }
+
+  save();
+  renderBehaelterTabelle();
+  buildFilter();
+  ladeExportMonate();
+  updateMetrics();
+  renderLetzt();
+}
+
+function updateMetrics() {
+  const td = today();
+  const mo = td.slice(0, 7);
+  const valideLeerungen = leerungen.filter(l => l.status !== 'Storniert');
+
+  document.getElementById('m-heute').textContent = valideLeerungen.filter(l => l.datum === td).length;
+  document.getElementById('m-monat').textContent = valideLeerungen.filter(l => l.datum.startsWith(mo)).length;
+  document.getElementById('m-behaelter').textContent = behaelterStammdaten.length;
+
+  const last = leerungen[0];
+  document.getElementById('m-letzt').textContent = last ? last.datum.slice(5) + ' ' + escapeHtml(last.behaelterId) : '–';
+}
+
+function baueStammLookup(liste) {
+  const map = {};
+  (liste || []).forEach(b => {
+    const hauptId = String(b.id || '').trim().toUpperCase();
+    if (hauptId) map[hauptId] = b;
+    (b.zusatzIds || []).forEach(zId => {
+      if (zId && !map[zId]) map[zId] = b;
+    });
+  });
+  return map;
+}
+
+function renderLetzt() {
+  const el = document.getElementById('letzte-liste');
+  if (!leerungen.length) {
+    el.innerHTML = '<span>Noch keine Einträge.</span>';
+    return;
+  }
+  const stammMap = baueStammLookup(behaelterStammdaten);
+
+  el.innerHTML = leerungen.slice(0, 8).map(l => {
+    const isStorniert = l.status === 'Storniert';
+    const b = stammMap[String(l.behaelterId || '').trim().toUpperCase()] || {};
+    return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--color-border-tertiary); ${isStorniert ? 'opacity:0.4;text-decoration:line-through;' : ''}">
+      <span style="color:var(--color-text-secondary)">${escapeHtml(l.datum)} ${escapeHtml(l.uhrzeit || '')}</span>
+      <span style="font-weight:500">${escapeHtml(l.behaelterId)} (${escapeHtml(b.name || '–')})</span>
+      <span class="tag ${isStorniert ? 'tag-err' : (l.synced ? 'tag-ok' : 'tag-warn')}">${isStorniert ? 'Storniert' : (l.synced ? 'Cloud' : 'Lokal')}</span>
+    </div>`;
+  }).join('');
+}
+
+function showPanel(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  btn.classList.add('active');
+
+  if (id === 'behaelter') { buildFilter(); renderBehaelterTabelle(); synchronisiereOfflineEintraege(); }
+  if (id === 'erfassung') { updateMetrics(); renderLetzt(); synchronisiereOfflineEintraege(); }
+  if (id === 'export') { ladeExportMonate(); updateVorschau(); }
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  const alertClass = type === 'success' ? 'alert-success' : 'alert-err';
+  el.innerHTML = `<div class="alert ${alertClass}">${escapeHtml(msg)}</div>`;
+  setTimeout(() => { el.innerHTML = ''; }, 3500);
+}
+
+function ladeExportMonate() {
+  const monate = [...new Set(leerungen.map(l => (l.datum || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  const sel = document.getElementById('exp-monat');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">-- Alle Monate (Gesamt) --</option>';
+  monate.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m;
+    o.textContent = m;
+    sel.appendChild(o);
+  });
+  if (cur) sel.value = cur;
+}
+
+function buildFilter() {
+  const monate = [...new Set(leerungen.map(l => (l.datum || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  const sel = document.getElementById('f-monat');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Alle Monate</option>';
+  monate.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; sel.appendChild(o); });
+  if (cur) sel.value = cur;
+
+  const meistereien = [...new Set(behaelterStammdaten.map(b => b.meisterei))].filter(Boolean).sort();
+  const sel2 = document.getElementById('f-meisterei');
+  const cur2 = sel2.value;
+  sel2.innerHTML = '<option value="">Alle Meistereien</option>';
+  meistereien.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; sel2.appendChild(o); });
+  if (cur2) sel2.value = cur2;
+}
+
+function renderBehaelterTabelle() {
+  const mo = document.getElementById('f-monat').value;
+  const mei = document.getElementById('f-meisterei').value;
+  const q = (document.getElementById('f-suche').value || '').toLowerCase();
+
+  const stammMap = baueStammLookup(behaelterStammdaten);
+
+  let data = leerungen.filter(l => {
+    const b = stammMap[String(l.behaelterId || '').trim().toUpperCase()] || {};
+    if (mo && !l.datum.startsWith(mo)) return false;
+    if (mei && b.meisterei !== mei) return false;
+    if (q && !(
+      (l.behaelterId || '').toLowerCase().includes(q) ||
+      (l.datum || '').includes(q) ||
+      (b.name || '').toLowerCase().includes(q) ||
+      (b.meisterei || '').toLowerCase().includes(q) ||
+      (b.los || '').toLowerCase().includes(q) ||
+      (l.bemerkung || '').toLowerCase().includes(q)
+    )) return false;
+    return true;
+  });
+
+  document.getElementById('count-label').textContent = `${data.length} Einträge`;
+  const tb = document.getElementById('tbody-behaelter-liste');
+  if (!data.length) {
+    tb.innerHTML = '<tr><td colspan="9" style="color:var(--text-secondary);text-align:center;padding:20px">Keine Behälter-Erfassungen gefunden.</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = data.map(l => {
+    const b = stammMap[String(l.behaelterId || '').trim().toUpperCase()] || {};
+    const isStorniert = l.status === 'Storniert';
+
+    return `<tr class="${isStorniert ? 'storniert-row' : ''}">
+      <td>${escapeHtml(l.datum)} <span style="color:var(--color-text-secondary);font-size:11px">${escapeHtml(l.uhrzeit || '')}</span></td>
+      <td style="font-weight:500">${escapeHtml(l.behaelterId)}</td>
+      <td>${escapeHtml(b.name || '–')}</td>
+      <td>${escapeHtml(b.meisterei || '–')}</td>
+      <td>${escapeHtml(b.los || '–')}</td>
+      <td>${escapeHtml(b.typ || '240 L')}</td>
+      <td><span class="tag ${l.ereignis === 'Reguläre Leerung' ? 'tag-ok' : 'tag-warn'}">${escapeHtml(l.ereignis)}</span></td>
+      <td><span class="tag ${isStorniert ? 'tag-err' : (l.synced ? 'tag-ok' : 'tag-warn')}">${isStorniert ? 'Storniert' : (l.synced ? 'Erfasst' : 'Wartet...')}</span></td>
+      <td>
+        <button class="btn btn-sm" onclick="storniereLeerung('${escapeHtml(l.id)}')" ${isStorniert ? 'disabled' : ''}>
+          <i class="ti ti-backspace"></i> Stornieren
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function updateVorschau() {
+  const mo = document.getElementById('exp-monat').value;
+  const aktiveData = leerungen.filter(l => l.status !== 'Storniert');
+  const data = mo ? aktiveData.filter(l => l.datum.startsWith(mo)) : aktiveData;
+
+  const el = document.getElementById('vorschau-content');
+  if (!data.length) { el.innerHTML = '<span>Keine aktiven Leerungen im Zeitraum.</span>'; return; }
+  const total = data.length;
+  const byB = {};
+  data.forEach(l => { byB[l.behaelterId] = (byB[l.behaelterId] || 0) + 1; });
+
+  el.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px"><div class="card-sm"><div class="metric-label">Erfassungen gesamt</div><div class="metric-val">${total}</div></div><div class="card-sm"><div class="metric-label">Behälter erfasst</div><div class="metric-val">${Object.keys(byB).length}</div></div></div><div class="section-title" style="font-size:13px">Nach Behälter</div>` + Object.entries(byB).map(([id, cnt]) => {
+    const max = Math.max(...Object.values(byB));
+    return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${escapeHtml(id)}</span><span style="font-weight:500">${cnt}×</span></div><div class="progress-bar"><div class="progress-fill" style="width:${Math.round(cnt / max * 100)}%"></div></div></div>`;
+  }).join('');
+}
+
+document.getElementById('exp-monat').addEventListener('change', updateVorschau);
+
+// Lädt aktuelle Stammdaten frisch aus Supabase (inkl. Zusatz-IDs) und erstellt ein Mapping
+async function holeStammDatenMap() {
+  const map = {};
+  try {
+    const { data, error } = await supabaseClient
+      .from('Behälter')
+      .select('*');
+
+    if (!error && data) {
+      data.forEach(b => {
+        const hauptId = String(b.ID || b.id || '').trim().toUpperCase();
+        const eintrag = {
+          id: b.ID || b.id,
+          name: b.name || b.Name || b.Standort || '–',
+          meisterei: b.Meisterei || b.meisterei || '–',
+          typ: b.typ || b.Typ || b.Behältertyp || '240 L',
+          los: b.Los || b.los || '–'
+        };
+        if (hauptId) map[hauptId] = eintrag;
+        extrahiereZusatzIds(b).forEach(zId => {
+          if (!map[zId]) map[zId] = eintrag;
+        });
+      });
+    }
+  } catch (e) {
+    console.error("Fehler beim Abrufen der Behälter-Stammdaten:", e);
+  }
+  return map;
+}
+
+function formatDatumDE(isoDate) {
+  if (!isoDate) return '–';
+  const parts = isoDate.split('-');
+  if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
+  return isoDate;
+}
+
+// Hilfsfunktion: Entfernt doppelte Scans mit gleichem Datum, Uhrzeit, Anlage, AM und Behälter-Haupt-ID
+function entferneDoppelteScans(daten, stammMap) {
+  const gesehen = new Set();
+  return daten.filter(l => {
+    const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
+    const b = stammMap[cleanId] || {};
+    const behaelterSchluessel = String(b.id || cleanId).trim().toUpperCase();
+    const datum = String(l.datum || '').trim();
+    const uhrzeit = String(l.uhrzeit || '').trim().substring(0, 5);
+    const anlage = String(b.name || '').trim().toLowerCase();
+    const meisterei = String(b.meisterei || '').trim().toLowerCase();
+
+    const schluessel = `${datum}|${uhrzeit}|${anlage}|${meisterei}|${behaelterSchluessel}`;
+    if (gesehen.has(schluessel)) {
+      return false;
+    }
+    gesehen.add(schluessel);
+    return true;
+  });
+}
+
+function sortiereNachDatum(daten) {
+  return [...daten].sort((a, b) => {
+    const datA = a.datum || '';
+    const datB = b.datum || '';
+    if (datA !== datB) return datA.localeCompare(datB);
+    return (a.uhrzeit || '').localeCompare(b.uhrzeit || '');
+  });
+}
+
+function gruppiereNachAnlageUndTag(gefilterteDaten, stammMap) {
+  const gruppen = {};
+  gefilterteDaten.forEach(l => {
+    const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
+    const b = stammMap[cleanId] || {};
+    const datum = l.datum || 'Unbekannt';
+    const anlage = b.name || 'Unbekannte Anlage';
+    const meisterei = b.meisterei || '–';
+    const los = b.los || '–';
+    const key = `${datum}|${anlage}|${meisterei}|${los}`;
+
+    if (!gruppen[key]) {
+      gruppen[key] = {
+        datum,
+        datumDE: formatDatumDE(datum),
+        anlage,
+        meisterei,
+        los,
+        anzahl: 0
+      };
+    }
+    gruppen[key].anzahl += 1;
+  });
+
+  return Object.values(gruppen).sort((a, b) => {
+    if (a.datum !== b.datum) return a.datum.localeCompare(b.datum);
+    return a.anlage.localeCompare(b.anlage);
+  });
+}
+
+async function ladeExportDaten() {
+  const mo = document.getElementById('exp-monat').value;
+  const ag = document.getElementById('exp-ag').value;
+  const stammMap = await holeStammDatenMap();
+
+  const { data: cloudLeerungen, error } = await supabaseClient
+    .from('leerungen')
+    .select('*')
+    .neq('status', 'Storniert');
+
+  if (error) throw error;
+
+  let gefilterteDaten = (cloudLeerungen || []).filter(l => {
+    const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
+    const b = stammMap[cleanId] || {};
+    const datum = l.datum || '';
+
+    if (mo && !datum.startsWith(mo)) return false;
+    if (ag && (b.meisterei || '').toLowerCase().trim() !== ag.toLowerCase().trim()) return false;
+    return true;
+  });
+
+  gefilterteDaten = entferneDoppelteScans(gefilterteDaten, stammMap);
+  gefilterteDaten = sortiereNachDatum(gefilterteDaten);
+
+  return { stammMap, gefilterteDaten, mo, ag };
+}
+
+// 1. CSV EXPORT MIT ZUSAMMENFASSUNG PRO ANLAGE & TAG + EINZELNACHWEIS
+async function exportCSV() {
+  const an = document.getElementById('exp-an').value || '–';
+  const vn = document.getElementById('exp-vn').value || '–';
+
+  try {
+    const { stammMap, gefilterteDaten, mo, ag } = await ladeExportDaten();
+
+    if (gefilterteDaten.length === 0) {
+      alert(`Keine Leerungen für Zeitraum "${mo || 'Gesamt'}" und Meisterei "${ag || 'Alle'}" in Supabase gefunden.`);
+      return;
+    }
+
+    const zusammenfassung = gruppiereNachAnlageUndTag(gefilterteDaten, stammMap);
+    const sumHeader = ['Datum', 'Anlage / Standort', 'Autobahnmeisterei', 'Los', 'Anzahl Entleerungen', 'Beschreibung'];
+    const sumRows = zusammenfassung.map(g => [
+      csvCell(g.datumDE),
+      csvCell(g.anlage),
+      csvCell(g.meisterei),
+      csvCell(g.los),
+      csvCell(g.anzahl),
+      csvCell(`Am ${g.datumDE} haben in der Anlage ${g.anlage} der ${g.meisterei} insgesamt ${g.anzahl} Entleerungen stattgefunden.`)
+    ].join(';'));
+
+    const detailHeader = ['Datum', 'Uhrzeit', 'Transponder-ID', 'Standort/Bezeichnung', 'Meisterei', 'Los', 'Behältertyp', 'Ereignis/Besonderheit', 'Bemerkung', 'Auftraggeber', 'Auftragnehmer', 'Vertragsnummer', 'Anbieter'];
+    const detailRows = gefilterteDaten.map(l => {
+      const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
+      const b = stammMap[cleanId] || {};
+      return [
+        csvCell(formatDatumDE(l.datum)),
+        csvCell(l.uhrzeit || ''),
+        csvCell(l.behaelter_id || ''),
+        csvCell(b.name || '–'),
+        csvCell(b.meisterei || '–'),
+        csvCell(b.los || '–'),
+        csvCell(b.typ || '240 L'),
+        csvCell(l.ereignis || 'Reguläre Leerung'),
+        csvCell(l.bemerkung || ''),
+        csvCell(ag || b.meisterei || '–'),
+        csvCell(an),
+        csvCell(vn),
+        csvCell('Savova GmbH')
+      ].join(';');
+    });
+
+    const csv = '\uFEFF' + [
+      'ZUSAMMENFASSUNG PRO ANLAGE UND TAG',
+      sumHeader.map(csvCell).join(';'),
+      ...sumRows,
+      '',
+      'EINZELNACHWEIS',
+      detailHeader.map(csvCell).join(';'),
+      ...detailRows
+    ].join('\r\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateiTeil = [mo || 'gesamt', (ag || 'alle').replace(/\s+/g, '_')].join('_');
+    a.href = url;
+    a.download = `entleerungsnachweis_${dateiTeil}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    console.error("CSV-Export Fehler:", err);
+    alert('Fehler beim CSV-Export: ' + (err.message || err));
+  }
+}
+
+// 2. PDF-BERICHT (DRUCKANSICHT)
+async function exportPDF() {
+  const an = document.getElementById('exp-an').value || '–';
+  const vn = document.getElementById('exp-vn').value || '–';
+
+  try {
+    const { stammMap, gefilterteDaten, mo, ag } = await ladeExportDaten();
+
+    if (gefilterteDaten.length === 0) {
+      alert(`Keine Leerungen für Zeitraum "${mo || 'Gesamt'}" und Meisterei "${ag || 'Alle'}" gefunden.`);
+      return;
+    }
+
+    // PDF wird direkt erzeugt – der Browser-Druckdialog wird nicht mehr verwendet.
+    // Dadurch können Browser-Kopf- und Fußzeilen (z. B. die Website-Adresse)
+    // nicht in das exportierte Dokument eingeblendet werden.
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      throw new Error('Die PDF-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.');
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const zusammenfassung = gruppiereNachAnlageUndTag(gefilterteDaten, stammMap);
+
+    doc.setProperties({
+      title: 'Entleerungsnachweis',
+      subject: 'Behälteridentifikation – Entleerungsnachweis',
+      author: an
+    });
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(17);
+    doc.text('Entleerungsnachweis', 14, 16);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text(`Zeitraum: ${mo || 'Alle Monate (Gesamt)'}`, 14, 24);
+    doc.text(`Auftraggeber: ${ag || 'Alle Meistereien'}`, 14, 29);
+    doc.text(`Auftragnehmer: ${an}   |   Vertragsnummer: ${vn}`, 14, 34);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('Zusammenfassung pro Anlage und Tag', 14, 43);
+
+    doc.autoTable({
+      startY: 46,
+      head: [['Datum', 'Anlage / Standort', 'Meisterei', 'Los', 'Anzahl']],
+      body: zusammenfassung.map(g => [
+        g.datumDE, g.anlage, g.meisterei, g.los, String(g.anzahl)
+      ]),
+      theme: 'grid',
+      styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.2, overflow: 'linebreak' },
+      headStyles: { fillColor: [235, 239, 243], textColor: [25, 35, 45], fontStyle: 'bold' },
+      margin: { left: 14, right: 14 }
+    });
+
+    let nextY = doc.lastAutoTable.finalY + 10;
+    if (nextY > 175) {
+      doc.addPage();
+      nextY = 18;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(`Einzelnachweis (${gefilterteDaten.length} Leerungen)`, 14, nextY);
+
+    doc.autoTable({
+      startY: nextY + 3,
+      head: [['Datum', 'Uhrzeit', 'Transponder-ID', 'Standort', 'Meisterei', 'Ereignis', 'Bemerkung']],
+      body: gefilterteDaten.map(l => {
+        const b = stammMap[String(l.behaelter_id || '').trim().toUpperCase()] || {};
+        return [
+          formatDatumDE(l.datum),
+          l.uhrzeit || '',
+          l.behaelter_id || '',
+          b.name || '–',
+          b.meisterei || '–',
+          l.ereignis || '',
+          l.bemerkung || ''
+        ];
+      }),
+      theme: 'grid',
+      styles: { font: 'helvetica', fontSize: 7, cellPadding: 1.8, overflow: 'linebreak' },
+      headStyles: { fillColor: [235, 239, 243], textColor: [25, 35, 45], fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 22 },
+        1: { cellWidth: 17 },
+        2: { cellWidth: 34 },
+        3: { cellWidth: 48 },
+        4: { cellWidth: 32 },
+        5: { cellWidth: 37 },
+        6: { cellWidth: 'auto' }
+      },
+      margin: { left: 14, right: 14 }
+    });
+
+    // Nur eine bewusst erzeugte Seitennummer – keine URL oder Browser-Kopfzeile.
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let page = 1; page <= pageCount; page++) {
+      doc.setPage(page);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(120);
+      doc.text(`Seite ${page} von ${pageCount}`, pageWidth - 14, 200, { align: 'right' });
+    }
+
+    const dateiTeil = [mo || 'gesamt', (ag || 'alle').replace(/\s+/g, '_')].join('_');
+    doc.save(`entleerungsnachweis_${dateiTeil}.pdf`);
+  } catch (err) {
+    console.error("PDF-Export Fehler:", err);
+    alert('Fehler beim PDF-Export: ' + (err.message || err));
+  }
+}
+
+// Start-Initialisierung
+ladeBehaelterAusSupabase();
+buildFilter();
+ladeExportMonate();
+updateMetrics();
+renderLetzt();
+synchronisiereOfflineEintraege();
+</script>
