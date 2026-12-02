@@ -36,6 +36,12 @@ body{font-family:var(--font-sans);background:transparent;color:var(--color-text-
 .btn-sm{padding:5px 10px;font-size:12px}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 
+.gps-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-text-secondary);margin-top:6px}
+.gps-dot{width:8px;height:8px;border-radius:50%;background:#888;display:inline-block}
+.gps-dot.ok{background:#3B6D11}
+.gps-dot.warn{background:#854F0B}
+.gps-dot.err{background:#A32D2D}
+
 .table-wrap{overflow-x:auto;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.04em;padding:8px 12px;border-bottom:0.5px solid var(--color-border-tertiary);text-align:left;white-space:nowrap}
@@ -65,6 +71,11 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
 .export-info{flex:1}
 .export-info p{font-size:14px;font-weight:500;margin-bottom:3px}
 .export-info span{font-size:12px;color:var(--color-text-secondary)}
+
+@media (max-width:768px){
+  .grid2,.grid4{grid-template-columns:1fr}
+  .topbar{flex-direction:column;align-items:flex-start;gap:10px}
+}
 </style>
 
 <div class="app">
@@ -96,11 +107,15 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
       <div class="section-title"><i class="ti ti-pencil" style="font-size:16px" aria-hidden="true"></i> Leerung erfassen</div>
       <div id="alert-area"></div>
       <div class="form-group">
-        <label>Behälter-ID / Transponder <span style="color:#A32D2D">*</span></label>
-        <input type="text" id="inp-behaelter" placeholder="Warte auf RFID-Scan..." autofocus>
+        <label for="inp-behaelter">Behälter-ID / Transponder <span style="color:#A32D2D">*</span></label>
+        <input type="text" id="inp-behaelter" placeholder="Warte auf RFID-Scan..." autocomplete="off" autocapitalize="characters" autofocus>
+        <div class="gps-status" id="gps-status">
+          <span class="gps-dot warn" id="gps-dot"></span>
+          <span id="gps-text">GPS wird initialisiert...</span>
+        </div>
       </div>
       <div class="form-group">
-        <label>Besonderheiten / Ereignis</label>
+        <label for="inp-ereignis">Besonderheiten / Ereignis</label>
         <select id="inp-ereignis">
           <option value="Reguläre Leerung">-- Reguläre, glatte Leerung --</option>
           <option value="Behälter nicht bereitgestellt">Behälter nicht bereitgestellt</option>
@@ -110,7 +125,7 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
         </select>
       </div>
       <div class="form-group">
-        <label>Bemerkung</label>
+        <label for="inp-bemerkung">Bemerkung</label>
         <input type="text" id="inp-bemerkung" placeholder="optional">
       </div>
       <div class="btn-row">
@@ -150,6 +165,7 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
             <th>Meisterei</th>
             <th>Los</th>
             <th>Typ</th>
+            <th>GPS</th>
             <th>Ereignis</th>
             <th>Status</th>
             <th>Aktion</th>
@@ -168,13 +184,13 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
       <div class="card" style="margin-bottom:16px">
         <div class="section-title"><i class="ti ti-calendar" style="font-size:16px" aria-hidden="true"></i> Berichtszeitraum</div>
         <div class="form-group">
-          <label>Monat / Jahr</label>
+          <label for="exp-monat">Monat / Jahr</label>
           <select id="exp-monat">
             <option value="">-- Alle Monate (Gesamt) --</option>
-          </select>        
+          </select>
         </div>
         <div class="form-group">
-          <label>Auftraggeber (Autobahnmeisterei)</label>
+          <label for="exp-ag">Auftraggeber (Autobahnmeisterei)</label>
           <select id="exp-ag">
             <option value="">-- Bitte Meisterei wählen --</option>
             <option value="AM Heidesheim">AM Heidesheim</option>
@@ -187,14 +203,14 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
             <option value="AM Wiesbaden">AM Wiesbaden</option>
             <option value="AM Offenbach">AM Offenbach</option>
             <option value="AM Hofheim">AM Hofheim</option>
-          </select>    
+          </select>
         </div>
         <div class="form-group">
-          <label>Auftragnehmer</label>
+          <label for="exp-an">Auftragnehmer</label>
           <input type="text" id="exp-an" value="Savova GmbH">
         </div>
         <div class="form-group">
-          <label>Vertragsnummer</label>
+          <label for="exp-vn">Vertragsnummer</label>
           <input type="text" id="exp-vn" value="02-25-4090 a/b">
         </div>
       </div>
@@ -202,7 +218,7 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
       <div class="export-card">
         <div class="export-info">
           <p><i class="ti ti-file-spreadsheet" style="color:#3B6D11;vertical-align:-2px;margin-right:6px" aria-hidden="true"></i>CSV-Export</p>
-          <span>Bearbeitbares Format</span>
+          <span>Bearbeitbares Format (inkl. GPS-Koordinaten)</span>
         </div>
         <button class="btn btn-success" onclick="exportCSV()"><i class="ti ti-download" aria-hidden="true"></i> CSV</button>
       </div>
@@ -210,7 +226,7 @@ tr.storniert-row td{color:var(--color-text-tertiary) !important;opacity:0.5;text
       <div class="export-card">
         <div class="export-info">
           <p><i class="ti ti-file-text" style="color:#185FA5;vertical-align:-2px;margin-right:6px" aria-hidden="true"></i>PDF-Bericht</p>
-          <span>Nachweis</span>
+          <span>Nachweis (inkl. GPS-Koordinaten)</span>
         </div>
         <button class="btn btn-primary" onclick="exportPDF()"><i class="ti ti-printer" aria-hidden="true"></i> PDF</button>
       </div>
@@ -238,8 +254,139 @@ let leerungen = JSON.parse(localStorage.getItem('din_leerungen') || '[]');
 let behaelterStammdaten = JSON.parse(localStorage.getItem('din_behaelter_stamm') || '[]');
 let bluetoothCharacteristic;
 
+// GPS-Status & Cache
+let letzteGpsPosition = null;
+let gpsWatchId = null;
+
+function focusScanInput() {
+  const erfassungAktiv = document.getElementById('panel-erfassung')?.classList.contains('active');
+  if (!erfassungAktiv) return;
+  const inp = document.getElementById('inp-behaelter');
+  if (!inp) return;
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      inp.focus({ preventScroll: false });
+    }, 0);
+  });
+}
+
+function updateGpsBadge(state, message) {
+  const dot = document.getElementById('gps-dot');
+  const txt = document.getElementById('gps-text');
+  if (!dot || !txt) return;
+  dot.className = 'gps-dot ' + (state || '');
+  txt.textContent = message;
+}
+
+function formatGpsKurz(lat, lng, acc) {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || Number.isNaN(lat) || Number.isNaN(lng)) {
+    return '–';
+  }
+  const accStr = (typeof acc === 'number' && !Number.isNaN(acc)) ? ` (±${Math.round(acc)}m)` : '';
+  return `${lat.toFixed(6)}, ${lng.toFixed(6)}${accStr}`;
+}
+
+function starteGpsTracking() {
+  if (!('geolocation' in navigator)) {
+    updateGpsBadge('err', 'GPS wird von diesem Browser/Gerät nicht unterstützt');
+    return;
+  }
+
+  const onSuccess = (pos) => {
+    letzteGpsPosition = {
+      lat: Number(pos.coords.latitude.toFixed(6)),
+      lng: Number(pos.coords.longitude.toFixed(6)),
+      accuracy: typeof pos.coords.accuracy === 'number' ? Math.round(pos.coords.accuracy) : null,
+      timestamp: Date.now()
+    };
+    updateGpsBadge(
+      'ok',
+      `GPS aktiv: ${letzteGpsPosition.lat.toFixed(5)}, ${letzteGpsPosition.lng.toFixed(5)}` +
+      (letzteGpsPosition.accuracy != null ? ` (±${letzteGpsPosition.accuracy}m)` : '')
+    );
+  };
+
+  const onError = (err) => {
+    if (letzteGpsPosition) {
+      updateGpsBadge('warn', `Letzte GPS-Position aktiv (${err.message || 'kein neues Signal'})`);
+      return;
+    }
+    if (err && err.code === 1) {
+      updateGpsBadge('err', 'GPS-Zugriff verweigert – Scans werden ohne GPS erfasst');
+    } else {
+      updateGpsBadge('warn', 'Kein GPS-Signal – Scans werden ohne GPS erfasst');
+    }
+  };
+
+  const geoOptions = {
+    enableHighAccuracy: true,
+    timeout: 8000,
+    maximumAge: 10000
+  };
+
+  navigator.geolocation.getCurrentPosition(onSuccess, onError, geoOptions);
+
+  if (gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(gpsWatchId);
+  }
+  gpsWatchId = navigator.geolocation.watchPosition(onSuccess, onError, {
+    enableHighAccuracy: true,
+    timeout: 10000,
+    maximumAge: 5000
+  });
+}
+
+// Holt bei jedem Scan eine aktuelle Position, fällt aber schnell auf Cache oder null zurück
+function erfasseAktuelleGps(timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) {
+      resolve(letzteGpsPosition);
+      return;
+    }
+
+    let erledigt = false;
+    const timer = setTimeout(() => {
+      if (!erledigt) {
+        erledigt = true;
+        resolve(letzteGpsPosition);
+      }
+    }, timeoutMs);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (erledigt) return;
+        erledigt = true;
+        clearTimeout(timer);
+        letzteGpsPosition = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+          accuracy: typeof pos.coords.accuracy === 'number' ? Math.round(pos.coords.accuracy) : null,
+          timestamp: Date.now()
+        };
+        updateGpsBadge(
+          'ok',
+          `GPS aktiv: ${letzteGpsPosition.lat.toFixed(5)}, ${letzteGpsPosition.lng.toFixed(5)}` +
+          (letzteGpsPosition.accuracy != null ? ` (±${letzteGpsPosition.accuracy}m)` : '')
+        );
+        resolve(letzteGpsPosition);
+      },
+      () => {
+        if (erledigt) return;
+        erledigt = true;
+        clearTimeout(timer);
+        resolve(letzteGpsPosition);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: timeoutMs,
+        maximumAge: 5000
+      }
+    );
+  });
+}
+
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -266,7 +413,7 @@ function resetForm() {
   document.getElementById('inp-behaelter').value = '';
   document.getElementById('inp-bemerkung').value = '';
   document.getElementById('inp-ereignis').value = 'Reguläre Leerung';
-  document.getElementById('inp-behaelter').focus();
+  focusScanInput();
 }
 
 // Außerhalb von resetForm() – bleibt über alle Scans hinweg erhalten
@@ -343,9 +490,11 @@ async function starteMuellScanner() {
     await bluetoothCharacteristic.writeValue(encoder.encode(".al=on\r\n"));
 
     showAlert('alert-area', 'Scanner bereit & Antennen scharf geschaltet!', 'success');
+    focusScanInput();
   } catch (error) {
     console.error("Bluetooth Fehler:", error);
     showAlert('alert-area', 'Verbindungsfehler: ' + error.message, 'err');
+    focusScanInput();
   }
 }
 
@@ -370,23 +519,41 @@ function verarbeiteScan(event) {
   }
 }
 
-// 2. LEERUNG IN TABLE "leerungen" SPEICHERN
+// 2. LEERUNG IN TABLE "leerungen" SPEICHERN (inkl. GPS falls Spalten vorhanden)
 async function speichereInSupabase(neueLeerung) {
+  const basePayload = {
+    behaelter_id: neueLeerung.behaelterId,
+    datum: neueLeerung.datum,
+    uhrzeit: neueLeerung.uhrzeit,
+    bemerkung: neueLeerung.bemerkung,
+    ereignis: neueLeerung.ereignis,
+    status: neueLeerung.status,
+    anzahl: neueLeerung.status === 'Storniert' ? 0 : 1
+  };
+
+  const payloadMitGps = {
+    ...basePayload,
+    gps_lat: neueLeerung.gpsLat ?? null,
+    gps_lng: neueLeerung.gpsLng ?? null,
+    gps_accuracy: neueLeerung.gpsAccuracy ?? null
+  };
+
   try {
-    const { data, error } = await supabaseClient
+    let { data, error } = await supabaseClient
       .from('leerungen')
-      .insert([
-        {
-          behaelter_id: neueLeerung.behaelterId,
-          datum: neueLeerung.datum,
-          uhrzeit: neueLeerung.uhrzeit,
-          bemerkung: neueLeerung.bemerkung,
-          ereignis: neueLeerung.ereignis,
-          status: neueLeerung.status,
-          anzahl: neueLeerung.status === 'Storniert' ? 0 : 1
-        }
-      ])
+      .insert([payloadMitGps])
       .select();
+
+    // Fallback, falls die GPS-Spalten in Supabase noch nicht angelegt sind
+    if (error && /column|schema cache/i.test(error.message || '')) {
+      console.warn("GPS-Spalten in Supabase noch nicht vorhanden, speichere Basisdaten:", error.message);
+      const fallbackRes = await supabaseClient
+        .from('leerungen')
+        .insert([basePayload])
+        .select();
+      data = fallbackRes.data;
+      error = fallbackRes.error;
+    }
 
     if (error) throw error;
 
@@ -424,17 +591,22 @@ async function erfassen() {
   const bemerkung = document.getElementById('inp-bemerkung').value.trim();
   const ereignis = document.getElementById('inp-ereignis').value;
 
-  if (!bid) return;
+  if (!bid) {
+    focusScanInput();
+    return;
+  }
 
   const jetztMs = Date.now();
   if (bid.toUpperCase() === letzterScanId && (jetztMs - letzterScanZeit) < 3000) {
     showAlert('alert-area', 'Doppelter Scan innerhalb von 3 Sekunden ignoriert.', 'warn');
     idInput.value = '';
-    idInput.focus();
+    focusScanInput();
     return;
   }
   letzterScanId = bid.toUpperCase();
   letzterScanZeit = jetztMs;
+
+  const gps = await erfasseAktuelleGps(2500);
 
   const jetzt = new Date();
   const localEntry = {
@@ -444,6 +616,9 @@ async function erfassen() {
     behaelterId: bid,
     bemerkung: bemerkung,
     ereignis: ereignis,
+    gpsLat: gps ? gps.lat : null,
+    gpsLng: gps ? gps.lng : null,
+    gpsAccuracy: gps ? gps.accuracy : null,
     status: 'Erfasst',
     synced: false
   };
@@ -458,7 +633,8 @@ async function erfassen() {
   renderLetzt();
   resetForm();
 
-  showAlert('alert-area', 'Datensatz erfolgreich erfasst!', 'success');
+  const gpsInfo = gps ? ` (GPS: ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)})` : ' (ohne GPS)';
+  showAlert('alert-area', 'Datensatz erfolgreich erfasst!' + gpsInfo, 'success');
 
   const res = await speichereInSupabase(localEntry);
   if (res.success) {
@@ -539,9 +715,10 @@ function renderLetzt() {
   el.innerHTML = leerungen.slice(0, 8).map(l => {
     const isStorniert = l.status === 'Storniert';
     const b = stammMap[String(l.behaelterId || '').trim().toUpperCase()] || {};
-    return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--color-border-tertiary); ${isStorniert ? 'opacity:0.4;text-decoration:line-through;' : ''}">
+    const gpsText = formatGpsKurz(l.gpsLat, l.gpsLng, l.gpsAccuracy);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--color-border-tertiary); ${isStorniert ? 'opacity:0.4;text-decoration:line-through;' : ''}">
       <span style="color:var(--color-text-secondary)">${escapeHtml(l.datum)} ${escapeHtml(l.uhrzeit || '')}</span>
-      <span style="font-weight:500">${escapeHtml(l.behaelterId)} (${escapeHtml(b.name || '–')})</span>
+      <span style="font-weight:500">${escapeHtml(l.behaelterId)} (${escapeHtml(b.name || '–')})<br><span style="font-size:11px;font-weight:400;color:var(--color-text-secondary)">GPS: ${escapeHtml(gpsText)}</span></span>
       <span class="tag ${isStorniert ? 'tag-err' : (l.synced ? 'tag-ok' : 'tag-warn')}">${isStorniert ? 'Storniert' : (l.synced ? 'Cloud' : 'Lokal')}</span>
     </div>`;
   }).join('');
@@ -554,7 +731,7 @@ function showPanel(id, btn) {
   btn.classList.add('active');
 
   if (id === 'behaelter') { buildFilter(); renderBehaelterTabelle(); synchronisiereOfflineEintraege(); }
-  if (id === 'erfassung') { updateMetrics(); renderLetzt(); synchronisiereOfflineEintraege(); }
+  if (id === 'erfassung') { updateMetrics(); renderLetzt(); synchronisiereOfflineEintraege(); focusScanInput(); }
   if (id === 'export') { ladeExportMonate(); updateVorschau(); }
 }
 
@@ -607,6 +784,7 @@ function renderBehaelterTabelle() {
 
   let data = leerungen.filter(l => {
     const b = stammMap[String(l.behaelterId || '').trim().toUpperCase()] || {};
+    const gpsText = formatGpsKurz(l.gpsLat, l.gpsLng, l.gpsAccuracy).toLowerCase();
     if (mo && !l.datum.startsWith(mo)) return false;
     if (mei && b.meisterei !== mei) return false;
     if (q && !(
@@ -615,7 +793,8 @@ function renderBehaelterTabelle() {
       (b.name || '').toLowerCase().includes(q) ||
       (b.meisterei || '').toLowerCase().includes(q) ||
       (b.los || '').toLowerCase().includes(q) ||
-      (l.bemerkung || '').toLowerCase().includes(q)
+      (l.bemerkung || '').toLowerCase().includes(q) ||
+      gpsText.includes(q)
     )) return false;
     return true;
   });
@@ -623,13 +802,14 @@ function renderBehaelterTabelle() {
   document.getElementById('count-label').textContent = `${data.length} Einträge`;
   const tb = document.getElementById('tbody-behaelter-liste');
   if (!data.length) {
-    tb.innerHTML = '<tr><td colspan="9" style="color:var(--text-secondary);text-align:center;padding:20px">Keine Behälter-Erfassungen gefunden.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="10" style="color:var(--text-secondary);text-align:center;padding:20px">Keine Behälter-Erfassungen gefunden.</td></tr>';
     return;
   }
 
   tb.innerHTML = data.map(l => {
     const b = stammMap[String(l.behaelterId || '').trim().toUpperCase()] || {};
     const isStorniert = l.status === 'Storniert';
+    const gpsText = formatGpsKurz(l.gpsLat, l.gpsLng, l.gpsAccuracy);
 
     return `<tr class="${isStorniert ? 'storniert-row' : ''}">
       <td>${escapeHtml(l.datum)} <span style="color:var(--color-text-secondary);font-size:11px">${escapeHtml(l.uhrzeit || '')}</span></td>
@@ -638,6 +818,7 @@ function renderBehaelterTabelle() {
       <td>${escapeHtml(b.meisterei || '–')}</td>
       <td>${escapeHtml(b.los || '–')}</td>
       <td>${escapeHtml(b.typ || '240 L')}</td>
+      <td style="font-size:12px;color:var(--color-text-secondary);white-space:nowrap">${escapeHtml(gpsText)}</td>
       <td><span class="tag ${l.ereignis === 'Reguläre Leerung' ? 'tag-ok' : 'tag-warn'}">${escapeHtml(l.ereignis)}</span></td>
       <td><span class="tag ${isStorniert ? 'tag-err' : (l.synced ? 'tag-ok' : 'tag-warn')}">${isStorniert ? 'Storniert' : (l.synced ? 'Erfasst' : 'Wartet...')}</span></td>
       <td>
@@ -696,6 +877,40 @@ async function holeStammDatenMap() {
     console.error("Fehler beim Abrufen der Behälter-Stammdaten:", e);
   }
   return map;
+}
+
+// Reichert Cloud-Einträge mit lokalen GPS-Daten an, falls in der Cloud-Zeile kein GPS steht
+function mergeGpsDaten(cloudRow, stammMap) {
+  let lat = cloudRow.gps_lat ?? cloudRow.gpsLat ?? null;
+  let lng = cloudRow.gps_lng ?? cloudRow.gpsLng ?? null;
+  let acc = cloudRow.gps_accuracy ?? cloudRow.gpsAccuracy ?? null;
+
+  if (lat === null || lng === null) {
+    const match = leerungen.find(local =>
+      (local.id && String(local.id) === String(cloudRow.id)) ||
+      (
+        String(local.behaelterId || '').trim().toUpperCase() === String(cloudRow.behaelter_id || '').trim().toUpperCase() &&
+        local.datum === cloudRow.datum &&
+        (local.uhrzeit || '').slice(0, 5) === String(cloudRow.uhrzeit || '').slice(0, 5)
+      )
+    );
+    if (match) {
+      lat = match.gpsLat ?? null;
+      lng = match.gpsLng ?? null;
+      acc = match.gpsAccuracy ?? null;
+    }
+  }
+
+  const numLat = lat !== null && lat !== undefined && lat !== '' ? Number(lat) : null;
+  const numLng = lng !== null && lng !== undefined && lng !== '' ? Number(lng) : null;
+  const numAcc = acc !== null && acc !== undefined && acc !== '' ? Number(acc) : null;
+
+  return {
+    ...cloudRow,
+    _gpsLat: Number.isFinite(numLat) ? numLat : null,
+    _gpsLng: Number.isFinite(numLng) ? numLng : null,
+    _gpsAccuracy: Number.isFinite(numAcc) ? numAcc : null
+  };
 }
 
 function formatDatumDE(isoDate) {
@@ -777,15 +992,17 @@ async function ladeExportDaten() {
 
   if (error) throw error;
 
-  let gefilterteDaten = (cloudLeerungen || []).filter(l => {
-    const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
-    const b = stammMap[cleanId] || {};
-    const datum = l.datum || '';
+  let gefilterteDaten = (cloudLeerungen || [])
+    .map(row => mergeGpsDaten(row, stammMap))
+    .filter(l => {
+      const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
+      const b = stammMap[cleanId] || {};
+      const datum = l.datum || '';
 
-    if (mo && !datum.startsWith(mo)) return false;
-    if (ag && (b.meisterei || '').toLowerCase().trim() !== ag.toLowerCase().trim()) return false;
-    return true;
-  });
+      if (mo && !datum.startsWith(mo)) return false;
+      if (ag && (b.meisterei || '').toLowerCase().trim() !== ag.toLowerCase().trim()) return false;
+      return true;
+    });
 
   gefilterteDaten = entferneDoppelteScans(gefilterteDaten, stammMap);
   gefilterteDaten = sortiereNachDatum(gefilterteDaten);
@@ -793,7 +1010,7 @@ async function ladeExportDaten() {
   return { stammMap, gefilterteDaten, mo, ag };
 }
 
-// 1. CSV EXPORT MIT ZUSAMMENFASSUNG PRO ANLAGE & TAG + EINZELNACHWEIS
+// 1. CSV EXPORT MIT ZUSAMMENFASSUNG PRO ANLAGE & TAG + EINZELNACHWEIS (INKL. GPS)
 async function exportCSV() {
   const an = document.getElementById('exp-an').value || '–';
   const vn = document.getElementById('exp-vn').value || '–';
@@ -817,7 +1034,11 @@ async function exportCSV() {
       csvCell(`Am ${g.datumDE} haben in der Anlage ${g.anlage} der ${g.meisterei} insgesamt ${g.anzahl} Entleerungen stattgefunden.`)
     ].join(';'));
 
-    const detailHeader = ['Datum', 'Uhrzeit', 'Transponder-ID', 'Standort/Bezeichnung', 'Meisterei', 'Los', 'Behältertyp', 'Ereignis/Besonderheit', 'Bemerkung', 'Auftraggeber', 'Auftragnehmer', 'Vertragsnummer', 'Anbieter'];
+    const detailHeader = [
+      'Datum', 'Uhrzeit', 'Transponder-ID', 'Standort/Bezeichnung', 'Meisterei', 'Los',
+      'Behältertyp', 'GPS Breitengrad', 'GPS Längengrad', 'GPS Genauigkeit (m)',
+      'Ereignis/Besonderheit', 'Bemerkung', 'Auftraggeber', 'Auftragnehmer', 'Vertragsnummer', 'Anbieter'
+    ];
     const detailRows = gefilterteDaten.map(l => {
       const cleanId = String(l.behaelter_id || '').trim().toUpperCase();
       const b = stammMap[cleanId] || {};
@@ -829,6 +1050,9 @@ async function exportCSV() {
         csvCell(b.meisterei || '–'),
         csvCell(b.los || '–'),
         csvCell(b.typ || '240 L'),
+        csvCell(l._gpsLat !== null ? l._gpsLat : ''),
+        csvCell(l._gpsLng !== null ? l._gpsLng : ''),
+        csvCell(l._gpsAccuracy !== null ? l._gpsAccuracy : ''),
         csvCell(l.ereignis || 'Reguläre Leerung'),
         csvCell(l.bemerkung || ''),
         csvCell(ag || b.meisterei || '–'),
@@ -864,7 +1088,7 @@ async function exportCSV() {
   }
 }
 
-// 2. PDF-BERICHT (DRUCKANSICHT)
+// 2. PDF-BERICHT (INKL. GPS)
 async function exportPDF() {
   const an = document.getElementById('exp-an').value || '–';
   const vn = document.getElementById('exp-vn').value || '–';
@@ -877,9 +1101,6 @@ async function exportPDF() {
       return;
     }
 
-    // PDF wird direkt erzeugt – der Browser-Druckdialog wird nicht mehr verwendet.
-    // Dadurch können Browser-Kopf- und Fußzeilen (z. B. die Website-Adresse)
-    // nicht in das exportierte Dokument eingeblendet werden.
     if (!window.jspdf || !window.jspdf.jsPDF) {
       throw new Error('Die PDF-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.');
     }
@@ -933,7 +1154,7 @@ async function exportPDF() {
 
     doc.autoTable({
       startY: nextY + 3,
-      head: [['Datum', 'Uhrzeit', 'Transponder-ID', 'Standort', 'Meisterei', 'Ereignis', 'Bemerkung']],
+      head: [['Datum', 'Uhrzeit', 'Transponder-ID', 'Standort', 'Meisterei', 'GPS', 'Ereignis', 'Bemerkung']],
       body: gefilterteDaten.map(l => {
         const b = stammMap[String(l.behaelter_id || '').trim().toUpperCase()] || {};
         return [
@@ -942,6 +1163,7 @@ async function exportPDF() {
           l.behaelter_id || '',
           b.name || '–',
           b.meisterei || '–',
+          formatGpsKurz(l._gpsLat, l._gpsLng, l._gpsAccuracy),
           l.ereignis || '',
           l.bemerkung || ''
         ];
@@ -950,18 +1172,18 @@ async function exportPDF() {
       styles: { font: 'helvetica', fontSize: 7, cellPadding: 1.8, overflow: 'linebreak' },
       headStyles: { fillColor: [235, 239, 243], textColor: [25, 35, 45], fontStyle: 'bold' },
       columnStyles: {
-        0: { cellWidth: 22 },
-        1: { cellWidth: 17 },
-        2: { cellWidth: 34 },
-        3: { cellWidth: 48 },
-        4: { cellWidth: 32 },
-        5: { cellWidth: 37 },
-        6: { cellWidth: 'auto' }
+        0: { cellWidth: 20 },
+        1: { cellWidth: 15 },
+        2: { cellWidth: 32 },
+        3: { cellWidth: 42 },
+        4: { cellWidth: 28 },
+        5: { cellWidth: 42 },
+        6: { cellWidth: 34 },
+        7: { cellWidth: 'auto' }
       },
       margin: { left: 14, right: 14 }
     });
 
-    // Nur eine bewusst erzeugte Seitennummer – keine URL oder Browser-Kopfzeile.
     const pageCount = doc.internal.getNumberOfPages();
     for (let page = 1; page <= pageCount; page++) {
       doc.setPage(page);
@@ -980,10 +1202,12 @@ async function exportPDF() {
 }
 
 // Start-Initialisierung
+starteGpsTracking();
 ladeBehaelterAusSupabase();
 buildFilter();
 ladeExportMonate();
 updateMetrics();
 renderLetzt();
 synchronisiereOfflineEintraege();
+focusScanInput();
 </script>
